@@ -1,0 +1,39 @@
+Third-party material in this repository
+=======================================
+
+1. mlx-lm (https://github.com/ml-explore/mlx-lm), MIT License, Copyright (c) 2023 Apple Inc.
+   nibbler/model.py adapts mlx-lm's Qwen3.5 / Qwen3-Next model code, and nibbler/serve/nx2_server.py builds on
+   mlx_lm.server. mlx-lm's licence:
+
+   MIT License
+   
+   Copyright © 2023 Apple Inc.
+   
+   Permission is hereby granted, free of charge, to any person obtaining a copy
+   of this software and associated documentation files (the "Software"), to deal
+   in the Software without restriction, including without limitation the rights
+   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   copies of the Software, and to permit persons to whom the Software is
+   furnished to do so, subject to the following conditions:
+   
+   The above copyright notice and this permission notice shall be included in all
+   copies or substantial portions of the Software.
+   
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE.
+
+2. Qwen3.6-35B-A3B (https://huggingface.co/Qwen/Qwen3.6-35B-A3B), Apache License 2.0, by the Qwen team.
+   No model weights are included in this repository. scripts/fetch_mtp_head.py downloads the model's
+   multi-token-prediction layer from that repository; the main weights come from
+   mlx-community/Qwen3.6-35B-A3B-4bit-DWQ, an MLX conversion of the same model. Their use is governed by the
+   Apache License 2.0 published with them.
+
+3. nibbler/mtp/draft_vocab_32768.npy is a sorted list of token ids (no text), ranked by token frequency in:
+   source files from recently created, permissively licensed public GitHub repositories; answers written by
+   Qwen3.6-35B-A3B; and databricks-dolly-15k (https://huggingface.co/datasets/databricks/databricks-dolly-15k,
+   CC BY-SA 3.0, Databricks, Inc.).
