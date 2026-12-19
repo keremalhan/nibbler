@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "nibbler: lossless speculative decoding for Qwen3.6-35B-A3B on Apple silicon"
+abstract: >-
+  An OpenAI-compatible inference server for Qwen3.6-35B-A3B on Apple silicon,
+  built on MLX. The model's multi-token-prediction layer drafts tokens and one
+  forward pass of the main model verifies them, with every row of that pass
+  using the same arithmetic as one-token decoding, so greedy output is
+  token-for-token identical to mlx-lm's. Includes fused Metal kernels for the
+  mixture-of-experts layers, benchmark scripts and raw results.
+authors:
+  - given-names: Basri Kerem
+    family-names: Alhan
+repository-code: "https://github.com/keremalhan/nibbler"
+url: "https://github.com/keremalhan/nibbler"
+license: MIT
+version: 0.1.0
+date-released: "2026-12-19"
+keywords:
+  - speculative decoding
+  - multi-token prediction
+  - mixture of experts
+  - Apple silicon
+  - MLX
+  - Metal
+  - batch invariance
+  - Qwen3.6
