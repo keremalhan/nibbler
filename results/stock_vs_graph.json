@@ -1,0 +1,63 @@
+{
+ "date": "2026-12-19",
+ "model": "mlx-community/Qwen3.6-35B-A3B-4bit-DWQ (local copy, HF revision 73c707af)",
+ "n": 256,
+ "rounds": 2,
+ "same_tokens": {
+  "code_py": true,
+  "code_ts": true,
+  "code_rs": true,
+  "chat_bloom": true,
+  "chat_tcp": true
+ },
+ "tps_mean": {
+  "mlx_lm": 104.62,
+  "nibbler_graph": 103.12
+ },
+ "tps": {
+  "mlx_lm": {
+   "code_py": [
+    104.57,
+    105.1
+   ],
+   "code_ts": [
+    104.66,
+    104.96
+   ],
+   "code_rs": [
+    104.73,
+    105.2
+   ],
+   "chat_bloom": [
+    104.8,
+    105.14
+   ],
+   "chat_tcp": [
+    104.5,
+    102.59
+   ]
+  },
+  "nibbler_graph": {
+   "code_py": [
+    95.79,
+    104.47
+   ],
+   "code_ts": [
+    104.15,
+    103.9
+   ],
+   "code_rs": [
+    102.55,
+    103.85
+   ],
+   "chat_bloom": [
+    104.38,
+    103.81
+   ],
+   "chat_tcp": [
+    104.1,
+    104.18
+   ]
+  }
+ }
+}

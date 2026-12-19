@@ -1,7 +1,8 @@
 """Acceptance test of the speculative decoder: 5 prompts x 256 tokens, lossless + speed vs plain greedy decoding.
 
 Alternating rounds (plain, spec k=1, spec k=2, ... per prompt, repeated); close other GPU-heavy apps first.
-Per run: tokens must equal plain greedy decoding (mlx-lm generate_step) exactly.
+Per run: tokens must equal plain greedy decoding (mlx-lm generate_step) exactly. The --native-too / --native-all-too
+modes verify with MLX's own multi-row kernels; their tokens are compared and reported (runs_differing), not required.
 Speed = decode tokens/s from the first emitted token to the 256th (prefill excluded; both paths pipelined).
 
   python nibbler/mtp/bench.py --k 1 2 3 --rounds 3
@@ -46,6 +47,8 @@ ap.add_argument("--native-too", type=int, nargs="*", default=[],
                      "not row-exact: no token identity under greedy)")
 ap.add_argument("--native-all-too", type=int, nargs="*", default=[],
                 help="also time these k with MLX's own kernels everywhere incl. the MoE (k=Nc)")
+ap.add_argument("--prompts", default="", help="JSONL file of {\"name\", \"text\"} prompts (default: the 5 built-in prompts); "
+                                            "scripts/fetch_eval_prompts.py writes one from public datasets")
 ap.add_argument("--toy", action="store_true", help="tiny random model")
 A = ap.parse_args()
 say = lambda *a: print(time.strftime("%H:%M:%S"), *a, flush=True)
@@ -56,6 +59,8 @@ greedy = make_sampler(temp=A.temp, top_p=A.top_p, top_k=A.top_k)          # temp
 from spec_engine import Sampling  # noqa: E402
 SMP = Sampling(A.temp, top_p=A.top_p, top_k=A.top_k) if A.temp > 0 else None
 RUN = [0]
+if A.prompts:
+    PROMPTS = [(r["name"], r["text"]) for r in map(json.loads, open(A.prompts)) if r.get("text")]
 prompts = [(name, encode(tok, text, V)) for name, text in PROMPTS]
 
 
@@ -117,7 +122,7 @@ for r in range(A.rounds):
         rows.append({"round": r, "prompt": name, "mode": "plain", "tps": tps, "identical": True})
         for mode, k, c, fu, sd, inv in MODES:
             out, tps, acc = run_spec(ids, k, c, fu, sd, inv)
-            same = out == ref[name] if (SMP is None and inv) else True
+            same = out == ref[name] if SMP is None else True      # native modes (n, c) are compared too: reported, not required
             first = None if same else next(i for i, (a, b) in enumerate(zip(out, ref[name])) if a != b)
             rows.append({"round": r, "prompt": name, "mode": mode, "tps": tps, "identical": same,
                          "first_mismatch": first, "steps": len(acc), "accepted": sum(acc),
@@ -131,7 +136,8 @@ for r in range(A.rounds):
 summary = {}
 for mode in ["plain"] + [m[0] for m in MODES]:
     xs = [x for x in rows if x["mode"] == mode]
-    s = {"tps_mean": statistics.mean(x["tps"] for x in xs), "all_identical": all(x["identical"] for x in xs)}
+    s = {"tps_mean": statistics.mean(x["tps"] for x in xs), "all_identical": all(x["identical"] for x in xs),
+         "runs_differing": sum(not x["identical"] for x in xs)}
     if mode != "plain":
         s["accept_rate"] = sum(x["accepted"] for x in xs) / sum(x["steps"] * int(mode[2:].rstrip("eusnc")) for x in xs)
         s["ms_per_step"] = statistics.mean(1e3 * x["tokens_per_step"] / x["tps"] for x in xs)

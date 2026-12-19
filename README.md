@@ -9,7 +9,7 @@
 ![Python](https://img.shields.io/badge/python-3.12-blue)
 [![MLX](https://img.shields.io/badge/MLX-0.32.4-orange)](https://github.com/ml-explore/mlx)
 
-| [Quick start](#quick-start) | [How it works](#how-it-works) | [Findings](docs/FINDINGS.md) |
+| [Quick start](#quick-start) | [Benchmarks](#benchmarks) | [How it works](#how-it-works) | [Findings](docs/FINDINGS.md) |
 
 </div>
 
@@ -20,11 +20,13 @@
 nibbler is an OpenAI-compatible inference server for [Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B) on Apple silicon, built on [mlx-lm](https://github.com/ml-explore/mlx-lm). Qwen3.6 ships with a multi-token-prediction (MTP) layer that MLX conversions leave out; nibbler uses it as a draft head for speculative decoding.
 
 - **Up to 2.0x faster greedy decoding than mlx-lm** on an M5 Max: 211 vs 105 tokens per second with three drafts, 195 with the default two ([Benchmarks](#benchmarks)).
-- **Lossless.** The MTP layer proposes the next 2-3 tokens and one forward pass of the main model checks them. Every row of that pass uses the same arithmetic as one-token decoding, so greedy output is token-for-token identical to mlx-lm's.
+- **Lossless.** The MTP layer proposes the next 2-3 tokens and one forward pass of the main model checks them. Every row of that pass uses the same arithmetic as one-token decoding, so greedy output is token-for-token identical to mlx-lm's: checked on 105 prompts. With MLX's own multi-row kernels in that pass, 48 of 100 answers change ([Benchmarks](#exactness-on-100-public-prompts)).
 - **Fused MoE kernels.** Metal kernels for the 256-expert layers, bit-identical to the reference graph, for single-token decoding and for the 2-8 rows of a verify pass.
 - **Cross-turn cache.** A continued chat reuses its earlier state instead of re-reading the conversation. The cache is kept in RAM, then on disk; files are owner-only, excluded from Time Machine, and deleted after 24 hours unused.
-- **Long context.** Prompts over about 94K tokens use a paged, sparse KV cache planned to fit the Mac's memory, up to the model's 262,144 positions. Long mode with YaRN goes further (about 440K tokens on a 36 GB Mac). This path is approximate (see [Limitations](#limitations)).
+- **Long context.** Prompts over about 94K tokens use a paged, sparse KV cache planned to fit the Mac's memory, up to the model's 262,144 positions. Long mode with YaRN goes further (about 440K tokens on a 36 GB Mac). This path is approximate, and its figures come from a modified build of the model (see [Limitations](#limitations)).
 - **Agent guards.** The turn ends at a stray `</think>` written after the answer, and thinking traces that start repeating themselves are closed.
+
+The raw result files behind every measurement in this README are in [results/](results).
 
 The runtime was developed alongside Nibbler X, a modified Qwen3.6 that is not released. [docs/FINDINGS.md](docs/FINDINGS.md) reports what that project measured: batch-size effects on greedy benchmarks, the causes of tool-call loops in agent use, and which training approaches did and did not work.
 
@@ -147,6 +149,36 @@ python nibbler/mtp/bench.py --model mlx-community/Qwen3.6-35B-A3B-4bit-DWQ --k 1
 
 The benchmark alternates plain decoding with the speculative decoder in each round. It reports tokens per second and checks that every speculative run returned exactly the plain run's tokens. Its plain baseline runs on `nibbler/model.py`. In this measurement that gave the same tokens as mlx-lm's own `qwen3_5_moe` class, at 103.3 tok/s against mlx-lm's 104.6. The fused MoE kernels are on, and the run stops if they fail to load.
 
+### Exactness on 100 public prompts
+
+The first 50 HumanEval problems and 50 databricks-dolly-15k instructions, 256 tokens each, three drafts. The verify pass runs three ways:
+
+- as in nibbler (row-exact);
+- with MLX's multi-row kernels for the quantized products outside the expert layers;
+- with MLX's own kernels throughout.
+
+An answer counts as changed when its first difference from plain decoding comes at or before the answer's end-of-turn token.
+
+| verify pass | answers changed | HumanEval | Dolly | ms per step, k = 3 |
+|---|---|---|---|---|
+| nibbler (row-exact) | 0 / 100 | 0 / 50 | 0 / 50 | 15.27 |
+| MLX multi-row products | 49 / 100 | 2 / 50 | 47 / 50 | 14.23 |
+| MLX kernels throughout | 48 / 100 | 2 / 50 | 46 / 50 | 16.19 |
+
+- **Unchanged answers:** the row-exact pass changed no token at any of the 256 positions.
+- **Same as mlx-lm:** plain decoding with nibbler's model graph returned the same tokens as mlx-lm's own model class on all 100 prompts.
+- **Step times:** from the 5 benchmark prompts over 3 rounds, because the 100-prompt run ran with memory nearly full. Row-exact products cost 7.3% per step against MLX's multi-row products. With the fused expert kernels, the row-exact step is 5.7% shorter than MLX's own.
+
+```sh
+python scripts/fetch_eval_prompts.py --out eval_prompts.jsonl
+python nibbler/mtp/bench.py --k 3 --native-too 3 --native-all-too 3 --rounds 1 \
+    --prompts eval_prompts.jsonl --out results/bench_divergence.json
+python scripts/compare_stock.py --prompts eval_prompts.jsonl --rounds 1 --out results/stock_vs_graph_100.json
+python nibbler/mtp/bench.py --k 2 3 --native-too 2 3 --native-all-too 2 3 --rounds 3 --out results/bench_verify_modes.json
+python scripts/make_figure.py      # answers changed by token position, as an SVG
+```
+
+
 ## Exactness
 
 | Request | Guarantee |
@@ -204,7 +236,7 @@ Tokenizer files (a few MB) are fetched from Hugging Face; set `NIBBLER_QWEN` to 
   - the server test (`nibbler/serve/test_serve.py`) on the full model: identity across turns, streaming, tool calls, queueing, cancellation, disk cache and sampling.
 - **One machine.** The memory planner's figures were measured on an M5 Max with 36 GB. On other Macs, set `NX2_LONG_BUDGET_GB` if long prompts fail.
 - **One checkpoint.** Only the 4-bit DWQ conversion has been tested. The kernels assume this model's shapes and quantization, and fall back to the reference path, with a warning, for layers they do not support.
-- **Long context is approximate.** With 512K positions, distinct facts were retrieved at every position tested; look-alike items past about 235K were mostly confused.
+- **Long context is approximate, and measured on a modified build.** The long-context figures (the 94,208-token switch point, about 440K tokens on 36 GB, the retrieval results) were measured in 2026-11 on a fine-tuned build of the same architecture, not on the stock checkpoint. On that build, with 512K positions, distinct facts were retrieved at every position tested; look-alike items past about 235K were mostly confused.
 - **One request at a time.** Requests queue in arrival order.
 - **Text only.**
 
@@ -217,6 +249,8 @@ nibbler builds on [MLX](https://github.com/ml-explore/mlx) and [mlx-lm](https://
 - W. Zhao, T. Pan, X. Han, Y. Zhang, et al. *FR-Spec: Accelerating Large-Vocabulary Language Models via Frequency-Ranked Speculative Sampling.* [arXiv:2502.14856](https://arxiv.org/abs/2502.14856)
 - S. Yang, J. Kautz, A. Hatamizadeh. *Gated Delta Networks: Improving Mamba2 with Delta Rule.* [arXiv:2412.06464](https://arxiv.org/abs/2412.06464)
 - B. Peng, J. Quesnelle, H. Fan, E. Shippole. *YaRN: Efficient Context Window Extension of Large Language Models.* [arXiv:2309.00071](https://arxiv.org/abs/2309.00071)
+
+Related projects: [MTPLX](https://github.com/youssofal/MTPLX) runs the MTP layers of the Qwen3.5, 3.6 and 3.8 families on Apple silicon, and [mlx-lm pull request 990](https://github.com/ml-explore/mlx-lm/pull/990) adds MTP speculative decoding to mlx-lm.
 
 ## License
 

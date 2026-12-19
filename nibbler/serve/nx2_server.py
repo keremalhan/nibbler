@@ -45,8 +45,8 @@ Long mode (opt-in: "nx2": {"long_mode": true} on a request, or NX2_LONG_MODE=1 f
 true / false wins): past 262,144 planned positions (prompt + max_tokens) the long path runs YaRN instead of refusing:
 per-session YaRN (factor ceil(planned / 262,144)), the 3/3 store, windowed prefill in 1,024-token chunks, decode remap
 off; up to NX2_LONG_MODE_MAX (524,288) positions and the memory budget (3/3 fits ~440K on a 36 GB Mac), else HTTP 400
-with the largest prompt that fits. Measured: distinct facts 12/12 at 512K; look-alike items past ~235K are mostly
-confused. Its answers carry "nx2": {"long_mode": true, "yarn_factor": f, "note": ...} and the header
+with the largest prompt that fits. Measured on a fine-tuned build of the same architecture: distinct facts 12/12 at
+512K; look-alike items past ~235K are mostly confused. Its answers carry "nx2": {"long_mode": true, "yarn_factor": f, "note": ...} and the header
 X-NX2-Long-Mode. Sessions of such chats are keyed by their factor and re-prefilled once when the chat outgrows it.
 
 Serving: one generation at a time, requests wait in arrival order; a client that disconnects cancels its request,
@@ -83,7 +83,7 @@ Request extension (tests and diagnostics): "nx2": {"spec": false, "fresh": true,
 "evict": true, "long": false | "force"} (fresh: mlx-lm's path without its LRU prompt cache, i.e. a full fresh
 prefill). GET /nx2/stats: session store and the last requests' numbers.
 """
-import copy, json, logging, os, select, signal, socket, sys, threading, time
+import json, logging, os, select, signal, socket, sys, threading, time
 from collections import deque
 
 HERE = os.path.dirname(os.path.abspath(__file__))

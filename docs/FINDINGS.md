@@ -6,6 +6,8 @@ Measurements from 2026-10-31 to 2026-12-06. Three findings:
 2. In agent use, the model wrote the repeated tool calls; the harness and the inference engine did not create or replay them. Two weight changes raised the loop rate, and the harness's sampling settings raised copying.
 3. Negative and positive results from building the model.
 
+These are notes from a private project. The weights, training code, evaluation data and raw run outputs are not published, so the numbers in this document cannot be reproduced from this repository. They are not part of the README's measurements.
+
 ## What was built
 
 Nibbler X is Qwen3.6-35B-A3B (Apache-2.0) with one added MoE expert in each of its 40 layers ("group B": about 126M parameters, SwiGLU 2048 → 512 → 2048, a constant weight and no router). Qwen's weights stayed frozen. Group B was trained with plain next-token loss, in one pass, (starting from the earlier branch described in 3.1) on public code from 5,826 repositories created between 2025-07 and 2026-10 (MIT, Apache, BSD or ISC; not forks; at least 5 stars). The build called **v1** below saw 48M tokens from one half of that corpus. DeepSeek V4 Flash (0731) was the reference model and the distillation teacher.
@@ -217,3 +219,4 @@ v1a 0.4546, v1b 0.4588, element-wise average 0.4562: between the two. Averaging 
 - Agent tasks are synthetic. The 26 real loop points come from the author's sessions and were selected by the release's own loops.
 - The pre-registration is a local file, not registered with a third party.
 - Not tested: other harnesses than pi, other base models, other hardware.
+- Several figures come from run summaries, not from kept raw output files: the stray `</think>` replay counts, the end-of-turn values, the GPU MH scores, most loop-study counts outside the certification arms, speeds, GPU costs and the LoRA figures.

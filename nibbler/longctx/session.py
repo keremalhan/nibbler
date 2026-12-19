@@ -22,7 +22,7 @@ FORMAT = "nibbler-longctx-session/1"
 
 
 def manifest(model_path: str) -> dict:
-    """identity of the model a session belongs to (06b: a weight change invalidates every stored chat): sha256 of
+    """identity of the model a session belongs to (a weight change invalidates every stored chat): sha256 of
     config.json, the weight index and the tokenizer, plus the weight files' total size"""
     import hashlib
     out = {"model": os.path.realpath(model_path)}

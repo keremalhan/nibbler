@@ -4,3 +4,4 @@ __pycache__/
 .DS_Store
 bench_results.json
 nibbler/serve/results_*.json
+eval_prompts.jsonl

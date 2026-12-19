@@ -260,7 +260,8 @@ def plan_for_length(n_tokens: int, base_policy: dict = None, budget_gb: float = 
     """Key / value widths, prefill chunk and policy for an n-token prompt: the first LADDER entry (best recall first:
     8/8, then 8-bit keys with 4- and 3-bit values, then 4/4 and 3/3; never 2-bit, whose 128K recall was 7/20) whose
     planned prefill peak fits budget_gb. Up to the native 262,144 positions: dense prefill; past them only with
-    beyond_native=True (at 512K distinct facts are found at every position, look-alike facts past ~235K mostly not):
+    beyond_native=True (on a fine-tuned build of the same architecture, at 512K distinct facts are found at every
+    position, look-alike facts past ~235K mostly not):
     per-session YaRN, windowed sparse prefill (WINDOW) in 1,024-token chunks.
     budget_gb defaults to the largest prefill peak that completed next to other apps on a 36 GB Mac (24.92 GB); the
     server passes its own budget (NX2_LONG_BUDGET_GB). What the caller

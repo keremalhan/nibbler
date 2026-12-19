@@ -37,3 +37,7 @@ Third-party material in this repository
    source files from recently created, permissively licensed public GitHub repositories; answers written by
    Qwen3.6-35B-A3B; and databricks-dolly-15k (https://huggingface.co/datasets/databricks/databricks-dolly-15k,
    CC BY-SA 3.0, Databricks, Inc.).
+
+4. scripts/fetch_eval_prompts.py downloads evaluation prompts from openai/openai_humaneval
+   (https://huggingface.co/datasets/openai/openai_humaneval, MIT License) and databricks-dolly-15k (above).
+   No prompt text is included in this repository; the files in results/ name prompts by id only.
