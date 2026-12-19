@@ -16,6 +16,7 @@ repository-code: "https://github.com/keremalhan/nibbler"
 url: "https://github.com/keremalhan/nibbler"
 license: MIT
 version: 0.1.0
+doi: 10.5281/zenodo.25417408
 date-released: "2026-12-19"
 keywords:
   - speculative decoding

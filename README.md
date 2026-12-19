@@ -8,6 +8,7 @@
 ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Apple%20silicon-lightgrey)
 ![Python](https://img.shields.io/badge/python-3.12-blue)
 [![MLX](https://img.shields.io/badge/MLX-0.32.4-orange)](https://github.com/ml-explore/mlx)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25417408.svg)](https://doi.org/10.5281/zenodo.25417408)
 
 | [Quick start](#quick-start) | [Benchmarks](#benchmarks) | [How it works](#how-it-works) | [Findings](docs/FINDINGS.md) |
 
@@ -41,6 +42,7 @@ The runtime was developed alongside Nibbler X, a modified Qwen3.6 that is not re
 - [Testing](#testing)
 - [Limitations](#limitations)
 - [Acknowledgements](#acknowledgements)
+- [Citation](#citation)
 - [License](#license)
 
 ## Installation
@@ -251,6 +253,19 @@ nibbler builds on [MLX](https://github.com/ml-explore/mlx) and [mlx-lm](https://
 - B. Peng, J. Quesnelle, H. Fan, E. Shippole. *YaRN: Efficient Context Window Extension of Large Language Models.* [arXiv:2309.00071](https://arxiv.org/abs/2309.00071)
 
 Related projects: [MTPLX](https://github.com/youssofal/MTPLX) runs the MTP layers of the Qwen3.5, 3.6 and 3.8 families on Apple silicon, and [mlx-lm pull request 990](https://github.com/ml-explore/mlx-lm/pull/990) adds MTP speculative decoding to mlx-lm.
+
+## Citation
+
+```bibtex
+@software{alhan2026nibbler,
+  author    = {Alhan, Basri Kerem},
+  title     = {nibbler: lossless speculative decoding for {Qwen3.6-35B-A3B} on {Apple} silicon},
+  year      = {2026},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25417408},
+  url       = {https://github.com/keremalhan/nibbler}
+}
+```
 
 ## License
 
