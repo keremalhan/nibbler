@@ -10,7 +10,7 @@
 [![MLX](https://img.shields.io/badge/MLX-0.32.4-orange)](https://github.com/ml-explore/mlx)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25417408.svg)](https://doi.org/10.5281/zenodo.25417408)
 
-| [Quick start](#quick-start) | [Benchmarks](#benchmarks) | [How it works](#how-it-works) | [Findings](docs/FINDINGS.md) |
+| [Paper](https://doi.org/10.5281/zenodo.25417526) | [Quick start](#quick-start) | [Benchmarks](#benchmarks) | [How it works](#how-it-works) | [Findings](docs/FINDINGS.md) |
 
 </div>
 
@@ -27,7 +27,7 @@ nibbler is an OpenAI-compatible inference server for [Qwen3.6-35B-A3B](https://h
 - **Long context.** Prompts over about 94K tokens use a paged, sparse KV cache planned to fit the Mac's memory, up to the model's 262,144 positions. Long mode with YaRN goes further (about 440K tokens on a 36 GB Mac). This path is approximate, and its figures come from a modified build of the model (see [Limitations](#limitations)).
 - **Agent guards.** The turn ends at a stray `</think>` written after the answer, and thinking traces that start repeating themselves are closed.
 
-The raw result files behind every measurement in this README are in [results/](results).
+The raw result files behind every measurement in this README are in [results/](results). A short report on the exact verify pass is on Zenodo: [doi:10.5281/zenodo.25417526](https://doi.org/10.5281/zenodo.25417526).
 
 The runtime was developed alongside Nibbler X, a modified Qwen3.6 that is not released. [docs/FINDINGS.md](docs/FINDINGS.md) reports what that project measured: batch-size effects on greedy benchmarks, the causes of tool-call loops in agent use, and which training approaches did and did not work.
 
@@ -257,6 +257,15 @@ Related projects: [MTPLX](https://github.com/youssofal/MTPLX) runs the MTP layer
 ## Citation
 
 ```bibtex
+@misc{alhan2026tokenidentical,
+  author    = {Alhan, Basri Kerem},
+  title     = {Token-identical speculative decoding for a hybrid mixture-of-experts model on {Apple} silicon},
+  year      = {2026},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25417526},
+  note      = {Preprint}
+}
+
 @software{alhan2026nibbler,
   author    = {Alhan, Basri Kerem},
   title     = {nibbler: lossless speculative decoding for {Qwen3.6-35B-A3B} on {Apple} silicon},
