@@ -19,6 +19,7 @@
 
 nibbler is an OpenAI-compatible inference server for [Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B) on Apple silicon, built on [mlx-lm](https://github.com/ml-explore/mlx-lm). Qwen3.6 ships with a multi-token-prediction (MTP) layer that MLX conversions leave out; nibbler uses it as a draft head for speculative decoding.
 
+- **Up to 2.0x faster greedy decoding than mlx-lm** on an M5 Max: 211 vs 105 tokens per second with three drafts, 195 with the default two ([Benchmarks](#benchmarks)).
 - **Lossless.** The MTP layer proposes the next 2-3 tokens and one forward pass of the main model checks them. Every row of that pass uses the same arithmetic as one-token decoding, so greedy output is token-for-token identical to mlx-lm's.
 - **Fused MoE kernels.** Metal kernels for the 256-expert layers, bit-identical to the reference graph, for single-token decoding and for the 2-8 rows of a verify pass.
 - **Cross-turn cache.** A continued chat reuses its earlier state instead of re-reading the conversation. The cache is kept in RAM, then on disk; files are owner-only, excluded from Time Machine, and deleted after 24 hours unused.
@@ -70,7 +71,7 @@ The script fetches only the 19 MTP tensors from the official [Qwen/Qwen3.6-35B-A
 python -m nibbler.serve --model mlx-community/Qwen3.6-35B-A3B-4bit-DWQ --port 8090
 ```
 
-Every `mlx_lm.server` flag works as in mlx-lm. The MTP layer is quantized to 4 bits at load (about 0.48 GB).
+Every `mlx_lm.server` flag works as in mlx-lm. The MTP layer is quantized to 4 bits at load (about 0.55 GB).
 
 **Send a request**
 
@@ -125,23 +126,32 @@ Per-request options go in an `nx2` object in the request body:
 
 ## Benchmarks
 
-Decode speed on stock weights has not been measured yet with this repository's code path. To measure on your own Mac, close other GPU-heavy apps and run:
+Greedy decoding, 5 fixed prompts (3 code, 2 chat), 256 tokens each, 3 rounds. M5 Max (36 GB), macOS 27, MLX 0.32.4, mlx-community/Qwen3.6-35B-A3B-4bit-DWQ, measured 2026-12-19.
+
+| decode tok/s | code | chat | all | speed-up |
+|---|---|---|---|---|
+| mlx-lm | 104.9 | 104.3 | 104.6 | 1.00x |
+| nibbler, k=1 | 180.3 | 168.3 | 175.5 | 1.68x |
+| nibbler, k=2 | 207.6 | 176.7 | 195.3 | 1.87x |
+| nibbler, k=3 | 230.4 | 182.9 | 211.4 | 2.02x |
+
+- **Tokens:** every speculative run returned exactly mlx-lm's tokens.
+- **Acceptance:** the MTP draft was accepted at a rate of 0.86, 0.77 and 0.69 for k = 1, 2 and 3, giving 1.86, 2.54 and 3.08 tokens per step.
+- **Default draft length:** the server uses `NX2_K=2` for greedy requests; set `NX2_K=3` to use three drafts.
+
+To reproduce, close other GPU-heavy apps and run:
 
 ```sh
-python nibbler/mtp/bench.py --k 1 2 3 --rounds 3
+python nibbler/mtp/bench.py --model mlx-community/Qwen3.6-35B-A3B-4bit-DWQ --k 1 2 3 --rounds 3
 ```
 
-The benchmark decodes 5 fixed prompts (3 code, 2 chat) for 256 tokens each, alternating plain mlx-lm with the speculative decoder in each round. It reports tokens per second and checks that every speculative run returned exactly mlx-lm's tokens. The fused MoE kernels are on, and the run stops if they fail to load.
-
-| M5 Max, 36 GB | mlx-lm | nibbler, k=2 | nibbler, k=3 |
-|---|---|---|---|
-| decode tok/s, greedy | pending | pending | pending |
+The benchmark alternates plain decoding with the speculative decoder in each round. It reports tokens per second and checks that every speculative run returned exactly the plain run's tokens. Its plain baseline runs on `nibbler/model.py`. In this measurement that gave the same tokens as mlx-lm's own `qwen3_5_moe` class, at 103.3 tok/s against mlx-lm's 104.6. The fused MoE kernels are on, and the run stops if they fail to load.
 
 ## Exactness
 
 | Request | Guarantee |
 |---|---|
-| Greedy (`temperature: 0`) | Tokens identical to mlx-lm's `generate_step` on the same weights. |
+| Greedy (`temperature: 0`) | Tokens identical to mlx-lm's `generate_step` on the same weights (checked on the full model; see [Benchmarks](#benchmarks)). |
 | Sampled, `NX2_NATIVE_SAMPLING=0` | Speculative sampling whose output distribution is exactly mlx-lm's sampler distribution. |
 | Sampled, default | Speculative sampling, exact to the verify pass's distribution. That pass uses MLX's multi-row kernels, which can differ from one-token decoding in bf16 rounding. |
 | Long-context path | Approximate: quantized keys and values, sparse page selection. |
@@ -187,11 +197,11 @@ Tokenizer files (a few MB) are fetched from Hugging Face; set `NIBBLER_QWEN` to 
 
 ## Limitations
 
-- **Verification so far:**
-  - All 49 toy tests pass.
-  - The fused kernels match the reference on three layers of the real checkpoint.
-  - The real checkpoint's 1,757 tensors and the MTP layer's 19 tensors load into the graph with matching shapes.
-  - Full-model exactness and speed (`bench.py`, above) are pending.
+- **What has been verified:**
+  - all 49 toy tests;
+  - the fused kernels against the reference on three layers of the real checkpoint;
+  - the benchmark above;
+  - the server test (`nibbler/serve/test_serve.py`) on the full model: identity across turns, streaming, tool calls, queueing, cancellation, disk cache and sampling.
 - **One machine.** The memory planner's figures were measured on an M5 Max with 36 GB. On other Macs, set `NX2_LONG_BUDGET_GB` if long prompts fail.
 - **One checkpoint.** Only the 4-bit DWQ conversion has been tested. The kernels assume this model's shapes and quantization, and fall back to the reference path, with a warning, for layers they do not support.
 - **Long context is approximate.** With 512K positions, distinct facts were retrieved at every position tested; look-alike items past about 235K were mostly confused.
